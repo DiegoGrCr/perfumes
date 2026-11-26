@@ -6,6 +6,7 @@ import { Perfume, PerfumeImage, Category, Gender, Concentration } from '@/types/
 import { createPerfume, updatePerfume, PerfumeFormData } from '@/lib/admin-api'
 import { savePerfumeImages, deletePerfumeImageRecord, setPrimaryImage } from '@/lib/storage'
 import { TagInput } from './TagInput'
+import { isoToLocalInput, localInputToIso, saleState } from '@/lib/sale'
 import { ImageUploader, NewImageFile } from './ImageUploader'
 
 interface PerfumeFormProps {
@@ -87,6 +88,8 @@ export function PerfumeForm({ initialData }: PerfumeFormProps) {
           name: initialData.name, brand: initialData.brand,
           description: initialData.description ?? '',
           price: initialData.price, original_price: initialData.original_price,
+          // only present once migration 006 ran (undefined keys are not sent on save)
+          sale_starts_at: initialData.sale_starts_at, sale_ends_at: initialData.sale_ends_at,
           category: initialData.category, gender: initialData.gender,
           concentration: initialData.concentration,
           volume_ml: initialData.volume_ml,
@@ -401,6 +404,29 @@ export function PerfumeForm({ initialData }: PerfumeFormProps) {
               value={form.volume_ml} onChange={e => set('volume_ml', parseInt(e.target.value) || 100)} />
           </Field>
         </div>
+
+        {form.original_price ? (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <Field label="Oferta desde">
+              <input type="datetime-local" className={selectClass} style={inputStyle}
+                value={isoToLocalInput(form.sale_starts_at)} onChange={e => set('sale_starts_at', localInputToIso(e.target.value))} />
+            </Field>
+            <Field label="Oferta hasta">
+              <input type="datetime-local" className={selectClass} style={inputStyle}
+                value={isoToLocalInput(form.sale_ends_at)} onChange={e => set('sale_ends_at', localInputToIso(e.target.value))} />
+            </Field>
+            <p className="self-end pb-2.5 text-xs" style={{ color: '#888' }}>
+              {(() => {
+                if (form.sale_starts_at && form.sale_ends_at && Date.parse(form.sale_ends_at) <= Date.parse(form.sale_starts_at)) return 'La fecha de fin debe ser posterior al inicio.'
+                const st = saleState(form)
+                return st === 'active' ? (form.sale_ends_at ? 'Activa; termina sola en la fecha indicada.' : 'Activa, sin fecha de fin.')
+                  : st === 'scheduled' ? 'Programada: se activa sola en la fecha de inicio.'
+                  : st === 'expired' ? 'Terminada: la tienda muestra el precio original sin descuento.'
+                  : 'El precio original debe ser mayor al de venta.'
+              })()}
+            </p>
+          </div>
+        ) : null}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <Field label="Costo de compra (referencia)">

@@ -1,6 +1,6 @@
 'use client'
 
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   Plus, Check, MessageCircle, ShieldCheck, Sparkles, Clock, Wind,
@@ -11,6 +11,7 @@ import { useCart } from '@/context/CartContext'
 import { discountPct, formatPrice, orderedImages, stockLabel, waLink } from '@/lib/brand'
 import { useAdmin, useLivePerfume } from '@/context/AdminContext'
 import BottleSilhouette from '@/components/ui/BottleSilhouette'
+import { applySale, saleEndLabel } from '@/lib/sale'
 import Reveal from '@/components/ui/Reveal'
 import PerfumeCard from '@/components/PerfumeCard'
 import DecantPicker from '@/components/DecantPicker'
@@ -43,7 +44,8 @@ function SectionHeading({ kicker, children }: { kicker: string; children: React.
 export function PerfumeDetail({ perfume: base, related = [], decants = [] }: { perfume: Perfume; related?: Perfume[]; decants?: Decant[] }) {
   const { addItem, flyToCart, openDrawer } = useCart()
   const { isAdmin, openEditor, save } = useAdmin()
-  const perfume = useLivePerfume(base)
+  const live = useLivePerfume(base)
+  const perfume = useMemo(() => applySale(live), [live])
 
   // Always open a product at the top (photo + description in view), no matter
   // how far down the catalog the visitor was when they tapped it.
@@ -55,6 +57,7 @@ export function PerfumeDetail({ perfume: base, related = [], decants = [] }: { p
   const [added, setAdded] = useState(false)
   const imgRef = useRef<HTMLImageElement>(null)
   const discount = discountPct(perfume)
+  const endsIn = discount ? saleEndLabel(perfume) : null
   const titleSize =
     perfume.name.length > 40 ? 'text-[clamp(2.1rem,4vw,3.1rem)]'
     : perfume.name.length > 22 ? 'text-[clamp(2.4rem,5vw,3.9rem)]'
@@ -202,6 +205,7 @@ export function PerfumeDetail({ perfume: base, related = [], decants = [] }: { p
                 <span className="text-[12px]">
                   <span className="eyebrow mr-2 text-[8px] text-rose-light">Oferta</span>
                   Ahorras {formatPrice(perfume.original_price - perfume.price)}
+                  {endsIn && <span className="ml-2 text-rose-light" suppressHydrationWarning>· {endsIn}</span>}
                 </span>
               </span>
               <span className="hidden items-center gap-1 text-[11px] text-ivory/60 transition-colors group-hover:text-ivory sm:flex">

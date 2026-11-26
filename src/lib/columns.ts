@@ -8,6 +8,10 @@
 
 /** Public perfume row + its photos (the usual storefront select). */
 export const PUBLIC_PERFUME_SELECT =
+  'id, name, brand, description, price, original_price, sale_starts_at, sale_ends_at, category, gender, concentration, volume_ml, available_volumes, notes_top, notes_heart, notes_base, image_url, in_stock, featured, created_at, updated_at, scent_type, seasons, occasions, longevity, sillage, stock_quantity, images:perfume_images(*)'
+
+/** Same without the offer schedule — fallback while migration 006 isn't applied. */
+export const PUBLIC_PERFUME_SELECT_LEGACY =
   'id, name, brand, description, price, original_price, category, gender, concentration, volume_ml, available_volumes, notes_top, notes_heart, notes_base, image_url, in_stock, featured, created_at, updated_at, scent_type, seasons, occasions, longevity, sillage, stock_quantity, images:perfume_images(*)'
 
 /** Decant row joined with the minimum perfume data the storefront needs. */

@@ -1,4 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
+import { applySale } from './sale'
+import { missingSaleColumns } from './perfume-query'
 
 export interface OffersSummary {
   count: number
@@ -13,11 +15,13 @@ export async function getOffersSummary(): Promise<OffersSummary> {
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   if (!url || !key) return NO_OFFERS
   try {
-    const { data } = await createClient(url, key)
-      .from('perfumes')
-      .select('price, original_price')
-      .not('original_price', 'is', null)
-    const active = (data ?? []).filter(p => p.original_price > p.price)
+    const supabase = createClient(url, key)
+    let res = await supabase.from('perfumes').select('price, original_price, sale_starts_at, sale_ends_at').not('original_price', 'is', null)
+    if (missingSaleColumns(res.error)) res = await supabase.from('perfumes').select('price, original_price').not('original_price', 'is', null) as typeof res
+    const now = Date.now()
+    const active = (res.data ?? [])
+      .map(p => applySale(p, now))
+      .filter((p): p is typeof p & { original_price: number } => !!p.original_price && p.original_price > p.price)
     return {
       count: active.length,
       maxPct: Math.max(0, ...active.map(p => Math.round((1 - p.price / p.original_price) * 100))),

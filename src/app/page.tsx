@@ -1,5 +1,5 @@
 import Header from '@/components/Header'
-import { PUBLIC_PERFUME_SELECT } from '@/lib/columns'
+import { selectPerfumes } from '@/lib/perfume-query'
 import Footer from '@/components/Footer'
 import CatalogClient from '@/components/CatalogClient'
 import Hero from '@/components/home/Hero'
@@ -21,11 +21,11 @@ async function fetchPerfumes(): Promise<Perfume[]> {
   if (!url || !key) return mockPerfumes
 
   const supabase = createClient(url, key)
-  const { data, error } = await supabase
+  const { data, error } = await selectPerfumes(cols => supabase
     .from('perfumes')
-    .select(PUBLIC_PERFUME_SELECT)
+    .select(cols)
     .order('featured', { ascending: false })
-    .order('created_at', { ascending: false })
+    .order('created_at', { ascending: false }))
 
   if (error || !data || data.length === 0) {
     console.log('[catalog] fallback a mock:', error?.message)

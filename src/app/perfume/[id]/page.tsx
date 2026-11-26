@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { PUBLIC_PERFUME_SELECT } from '@/lib/columns'
+import { selectPerfume, selectPerfumes } from '@/lib/perfume-query'
 import { createClient } from '@supabase/supabase-js'
 import { notFound } from 'next/navigation'
 import Header from '@/components/Header'
@@ -19,25 +19,23 @@ function client() {
 async function fetchPerfume(id: string): Promise<Perfume | null> {
   const supabase = client()
   if (!supabase) return null
-  const { data, error } = await supabase
+  return selectPerfume(cols => supabase
     .from('perfumes')
-    .select(PUBLIC_PERFUME_SELECT)
+    .select(cols)
     .eq('id', id)
-    .single()
-  if (error || !data) return null
-  return data
+    .single())
 }
 
 async function fetchRelated(p: Perfume): Promise<Perfume[]> {
   const supabase = client()
   if (!supabase) return []
-  const { data } = await supabase
+  const { data } = await selectPerfumes(cols => supabase
     .from('perfumes')
-    .select(PUBLIC_PERFUME_SELECT)
+    .select(cols)
     .eq('category', p.category)
     .neq('id', p.id)
     .order('featured', { ascending: false })
-    .limit(12)
+    .limit(12))
   if (!data) return []
   // Prefer same gender, then in-stock
   return [...data]

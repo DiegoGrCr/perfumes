@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Plus, Check, Pin, Pencil, PackageCheck, Clock } from 'lucide-react'
 import { Perfume, GENDER_LABELS } from '@/types/perfume'
@@ -8,13 +8,16 @@ import { useCart } from '@/context/CartContext'
 import { useAdmin, useLivePerfume } from '@/context/AdminContext'
 import { discountPct, formatPrice, orderedImages, stockLabel } from '@/lib/brand'
 import BottleSilhouette from '@/components/ui/BottleSilhouette'
+import { applySale, saleEndLabel } from '@/lib/sale'
 
 interface Props { perfume: Perfume; priority?: boolean; showSavings?: boolean }
 
 export default function PerfumeCard({ perfume: base, priority = false, showSavings = false }: Props) {
   const { addItem, flyToCart } = useCart()
   const { isAdmin, save, openEditor } = useAdmin()
-  const perfume = useLivePerfume(base)
+  // live admin edits may carry a raw schedule → apply it here too (no-op for storefront rows)
+  const live = useLivePerfume(base)
+  const perfume = useMemo(() => applySale(live), [live])
   const images = orderedImages(perfume)
   const primary = images[0]?.url ?? perfume.image_url
   const secondary = images[1]?.url
@@ -22,6 +25,7 @@ export default function PerfumeCard({ perfume: base, priority = false, showSavin
   const [added, setAdded] = useState(false)
 
   const discount = discountPct(perfume)
+  const endsIn = discount ? saleEndLabel(perfume) : null
 
   const handleAdd = useCallback((e: React.MouseEvent) => {
     e.preventDefault()
@@ -155,6 +159,11 @@ export default function PerfumeCard({ perfume: base, priority = false, showSavin
         </div>
         {showSavings && discount && perfume.original_price && (
           <p className="mt-1 text-[11px] font-medium text-rose">Ahorras {formatPrice(perfume.original_price - perfume.price)}</p>
+        )}
+        {endsIn && (
+          <p className="mt-1 flex items-center gap-1 text-[11px] text-rose" suppressHydrationWarning>
+            <Clock size={11} strokeWidth={1.6} /> {endsIn}
+          </p>
         )}
         {perfume.in_stock && (
           <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-ink-soft">

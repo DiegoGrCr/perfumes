@@ -10,7 +10,7 @@ import { decantArt, decantDataUrl, decantLabel } from '@/lib/decants'
 import { DEFAULT_JUICE } from '@/lib/decant-svg'
 import DecantVial from './DecantVial'
 import { cleanNameOf } from '@/lib/names'
-import { formatPrice, waLink } from '@/lib/brand'
+import { formatPrice, primaryImage, waLink } from '@/lib/brand'
 import Reveal from './ui/Reveal'
 
 type Group = { perfume: Perfume; decants: Decant[] }
@@ -28,6 +28,7 @@ function Card({ perfume, decants }: Group) {
   // label + colour are per perfume (saved on both sizes): take them from the first row
   const look = { perfume, label: sorted[0]?.label, liquid_color: sorted[0]?.liquid_color }
   const pair = sorted.length > 1 ? 'par' : sorted[0]?.volume_ml ?? 'par'
+  const photo = primaryImage(perfume)
 
   function add(d: Decant) {
     addItem(perfume, d.volume_ml, { id: d.id, price: d.price, label: decantLabel(perfume, d.label), color: d.liquid_color })
@@ -40,8 +41,15 @@ function Card({ perfume, decants }: Group) {
     <article className="group flex flex-col">
       <Link href={`/perfume/${perfume.id}#decants`} className="relative block aspect-[4/5] overflow-hidden bg-sand">
         <div className="absolute inset-0" style={{ background: 'radial-gradient(60% 50% at 50% 45%, rgba(255,255,255,0.9), transparent 70%)' }} />
+        {/* the full bottle behind the vials, so it's clear which perfume the decant comes from */}
+        {photo && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={photo} alt="" aria-hidden loading="lazy"
+            className="absolute right-[-6%] top-[4%] h-[64%] w-[78%] object-contain object-right-top opacity-[0.55] transition-all duration-[900ms] ease-lux group-hover:opacity-75" />
+        )}
+        <div className="absolute inset-x-0 bottom-0 h-1/2" style={{ background: 'linear-gradient(to top, rgba(238,230,220,0.9), transparent)' }} />
         <DecantVial ref={img} art={decantArt(look, pair)} title={`Decants de ${perfume.name}`}
-          className="absolute inset-0 h-full w-full p-[8%] drop-shadow-[0_18px_18px_rgba(23,18,15,0.18)] transition-transform duration-[900ms] ease-lux group-hover:scale-[1.05]" />
+          className="absolute bottom-0 left-[-4%] h-[78%] w-[80%] p-[4%] drop-shadow-[0_18px_18px_rgba(23,18,15,0.22)] transition-transform duration-[900ms] ease-lux group-hover:scale-[1.05]" />
       </Link>
       <div className="pt-4">
         <p className="eyebrow text-[9px] text-muted">{perfume.brand}</p>

@@ -9,6 +9,7 @@ import { savePerfume, PerfumePatch } from '@/app/actions/perfume'
 import { createClient } from '@/utils/supabase/client'
 import DecantsEditor from './DecantsEditor'
 import { cleanNameOf } from '@/lib/names'
+import { saleState, saleStatusLabel } from '@/lib/sale'
 
 const PAGE_SIZE = 20
 
@@ -255,7 +256,7 @@ export function AdminPerfumeList({ initialPerfumes, onPerfumeUpdated, onPerfumeD
 
   const tabUnits = filtered.reduce((s, p) => s + (p.stock_quantity ?? 0), 0)
   const tabInStock = filtered.filter(p => p.in_stock).length
-  const tabOffers = filtered.filter(p => p.original_price && p.original_price > p.price).length
+  const tabOffers = filtered.filter(p => saleState(p) === 'active').length
 
   return (
     <div>
@@ -419,13 +420,19 @@ export function AdminPerfumeList({ initialPerfumes, onPerfumeUpdated, onPerfumeD
                             onSave={v => update(p, { original_price: v > 0 ? v : undefined })}
                           />
                           {p.original_price && p.original_price > p.price ? (
-                            <span className="rounded px-1.5 py-0.5 text-[10px] font-semibold" style={{ background: '#2a1418', color: '#E4B8AC' }}>
+                            <span className="rounded px-1.5 py-0.5 text-[10px] font-semibold" style={{ background: '#2a1418', color: '#E4B8AC', opacity: saleState(p) === 'active' ? 1 : .45 }}>
                               −{Math.round((1 - p.price / p.original_price) * 100)}%
                             </span>
                           ) : p.original_price ? (
                             <span className="text-[10px]" style={{ color: '#666' }} title="El precio anterior debe ser mayor al actual">sin oferta</span>
                           ) : null}
                         </div>
+                        {(() => {
+                          const st = saleStatusLabel(p)
+                          if (!st) return null
+                          const color = st.tone === 'on' ? '#E4B8AC' : st.tone === 'wait' ? '#C9A84C' : '#666'
+                          return <p className="mt-1 text-[10px]" style={{ color }}>{st.text}</p>
+                        })()}
                         {p.cost_price != null && (
                           <p className="mt-1 text-[11px]" style={{ color: '#555' }}>costo: ${p.cost_price}</p>
                         )}

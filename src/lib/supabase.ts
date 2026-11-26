@@ -1,5 +1,5 @@
 import { createBrowserClient } from '@supabase/ssr'
-import { PUBLIC_PERFUME_SELECT } from '@/lib/columns'
+import { selectPerfumes } from '@/lib/perfume-query'
 import { Perfume } from '@/types/perfume'
 
 const url  = process.env.NEXT_PUBLIC_SUPABASE_URL  ?? ''
@@ -12,11 +12,12 @@ export const supabase = url && key
 export async function getPerfumes(): Promise<Perfume[]> {
   if (!supabase) return []
 
-  const { data, error } = await supabase
+  const client = supabase
+  const { data, error } = await selectPerfumes(cols => client
     .from('perfumes')
-    .select(PUBLIC_PERFUME_SELECT)
+    .select(cols)
     .order('featured', { ascending: false })
-    .order('created_at', { ascending: false })
+    .order('created_at', { ascending: false }))
 
   if (error) { console.error('Error al obtener perfumes:', error); return [] }
   return data ?? []

@@ -19,7 +19,11 @@ export interface Perfume {
   brand: string
   description: string
   price: number
-  original_price?: number
+  /** regular price; an offer is active when it is above `price` (and inside the schedule below) */
+  original_price?: number | null
+  /** offer schedule (null = no limit on that side). Storefront rows already have it applied (lib/sale). */
+  sale_starts_at?: string | null
+  sale_ends_at?: string | null
   category: Category
   gender: Gender
   concentration: Concentration

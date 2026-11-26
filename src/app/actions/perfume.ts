@@ -6,7 +6,7 @@ import { Perfume } from '@/types/perfume'
 
 /** Fields an admin may change from the storefront. */
 const EDITABLE = [
-  'name', 'brand', 'description', 'price', 'original_price', 'category', 'gender',
+  'name', 'brand', 'description', 'price', 'original_price', 'sale_starts_at', 'sale_ends_at', 'category', 'gender',
   'concentration', 'volume_ml', 'available_volumes', 'notes_top', 'notes_heart', 'notes_base',
   'in_stock', 'featured', 'scent_type', 'seasons', 'occasions', 'longevity', 'sillage',
   'stock_quantity',

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { PUBLIC_PERFUME_SELECT } from '@/lib/columns'
+import { selectPerfumes } from '@/lib/perfume-query'
 import { createClient } from '@supabase/supabase-js'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
@@ -18,10 +18,11 @@ async function fetchOffers(): Promise<Perfume[]> {
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   if (!url || !key) return []
   const supabase = createClient(url, key)
-  const { data } = await supabase
+  // rows come back with the offer schedule applied: expired/future offers have no original_price
+  const { data } = await selectPerfumes(cols => supabase
     .from('perfumes')
-    .select(PUBLIC_PERFUME_SELECT)
-    .not('original_price', 'is', null)
+    .select(cols)
+    .not('original_price', 'is', null))
   return data ?? []
 }
 

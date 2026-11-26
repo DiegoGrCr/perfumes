@@ -1,11 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { X, Minus, Plus, Pin, ImageIcon, Loader2 } from 'lucide-react'
 import { useAdmin, useLivePerfume } from '@/context/AdminContext'
 import DecantsEditor from './DecantsEditor'
 import type { PerfumePatch } from '@/app/actions/perfume'
+import { createClient } from '@/utils/supabase/client'
+import { isoToLocalInput, localInputToIso, saleState } from '@/lib/sale'
 import {
   Perfume, Category, Gender, Concentration,
   CATEGORY_LABELS, GENDER_LABELS,
@@ -20,7 +22,7 @@ const OCCASIONS = ['Día', 'Noche', 'Trabajo', 'Romántico', 'Casual', 'Sport', 
 
 type Form = {
   name: string; brand: string; description: string
-  price: string; original_price: string
+  price: string; original_price: string; sale_starts: string; sale_ends: string
   category: Category; gender: Gender; concentration: Concentration; volume_ml: string
   in_stock: boolean; stock_quantity: string; featured: boolean
   scent_type: string; longevity: string; sillage: string
@@ -31,6 +33,7 @@ type Form = {
 const toForm = (p: Perfume): Form => ({
   name: p.name, brand: p.brand, description: p.description ?? '',
   price: String(p.price ?? ''), original_price: p.original_price ? String(p.original_price) : '',
+  sale_starts: isoToLocalInput(p.sale_starts_at), sale_ends: isoToLocalInput(p.sale_ends_at),
   category: p.category, gender: p.gender, concentration: p.concentration, volume_ml: String(p.volume_ml ?? ''),
   in_stock: p.in_stock, stock_quantity: p.stock_quantity != null ? String(p.stock_quantity) : '', featured: p.featured,
   scent_type: p.scent_type ?? '', longevity: p.longevity ?? '', sillage: p.sillage ?? '',
@@ -57,6 +60,9 @@ function diff(p: Perfume, f: Form): PerfumePatch {
   for (const [k, v] of Object.entries(next)) {
     if (!same(v, (p as unknown as Record<string, unknown>)[k])) out[k] = v ?? null
   }
+  // offer schedule: compare as local minutes (the DB returns a different ISO spelling)
+  if (f.sale_starts !== isoToLocalInput(p.sale_starts_at)) out.sale_starts_at = localInputToIso(f.sale_starts)
+  if (f.sale_ends !== isoToLocalInput(p.sale_ends_at)) out.sale_ends_at = localInputToIso(f.sale_ends)
   return out as PerfumePatch
 }
 
@@ -138,13 +144,37 @@ export default function QuickEditPanel() {
 
 function EditorBody({ perfume: base }: { perfume: Perfume }) {
   const { closeEditor, save, saveState, lastError } = useAdmin()
-  const perfume = useLivePerfume(base)
+  // Storefront rows have the offer schedule already applied (an expired offer looks like none),
+  // so read the real price fields before editing them.
+  const [raw, setRaw] = useState<Partial<Perfume> | null>(null)
+  const merged = useMemo(() => (raw ? { ...base, ...raw } : base), [base, raw])
+  const perfume = useLivePerfume(merged)
   const [f, setF] = useState<Form>(() => toForm(perfume))
+  useEffect(() => {
+    let alive = true
+    const sb = createClient()
+    ;(async () => {
+      let res = await sb.from('perfumes').select('price, original_price, sale_starts_at, sale_ends_at').eq('id', base.id).single()
+      if (res.error) res = await sb.from('perfumes').select('price, original_price').eq('id', base.id).single() as typeof res
+      if (!alive || !res.data) return
+      const row = res.data as Partial<Perfume>
+      setRaw(row)
+      setF(prev => ({
+        ...prev,
+        price: String(row.price ?? prev.price),
+        original_price: row.original_price ? String(row.original_price) : '',
+        sale_starts: isoToLocalInput(row.sale_starts_at), sale_ends: isoToLocalInput(row.sale_ends_at),
+      }))
+    })()
+    return () => { alive = false }
+  }, [base.id])
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF(prev => ({ ...prev, [k]: v }))
 
   const patch = diff(perfume, f)
   const dirty = Object.keys(patch).length > 0
-  const invalid = !f.name.trim() || !f.brand.trim() || !(Number(f.price) > 0) || !(Number(f.volume_ml) > 0)
+  const badWindow = !!f.sale_starts && !!f.sale_ends && f.sale_ends <= f.sale_starts
+  const invalid = !f.name.trim() || !f.brand.trim() || !(Number(f.price) > 0) || !(Number(f.volume_ml) > 0) || badWindow
+  const offerState = saleState({ price: Number(f.price), original_price: num(f.original_price), sale_starts_at: localInputToIso(f.sale_starts), sale_ends_at: localInputToIso(f.sale_ends) })
   const saving = saveState === 'saving'
 
   function setQty(q: number | null) {
@@ -240,6 +270,25 @@ function EditorBody({ perfume: base }: { perfume: Perfume }) {
               <input inputMode="decimal" className={inputCls} value={f.original_price} onChange={e => set('original_price', e.target.value)} placeholder="—" />
             </Field>
           </div>
+          {num(f.original_price) != null && (
+            <>
+              <div className="grid grid-cols-2 gap-5">
+                <Field label="Oferta desde" hint="Vacío = desde ya">
+                  <input type="datetime-local" className={inputCls} value={f.sale_starts} onChange={e => set('sale_starts', e.target.value)} />
+                </Field>
+                <Field label="Oferta hasta" hint="Vacío = sin fecha de fin">
+                  <input type="datetime-local" className={inputCls} value={f.sale_ends} onChange={e => set('sale_ends', e.target.value)} />
+                </Field>
+              </div>
+              <p className={`text-[12px] ${badWindow ? 'text-rose' : 'text-muted'}`}>
+                {badWindow ? 'La fecha de fin debe ser posterior al inicio.'
+                  : offerState === 'active' ? 'La oferta se ve en la tienda ahora.'
+                  : offerState === 'scheduled' ? 'Programada: se activa sola en la fecha de inicio.'
+                  : offerState === 'expired' ? 'Ya terminó: la tienda muestra el precio anterior como precio normal.'
+                  : 'El precio anterior debe ser mayor al precio para que haya oferta.'}
+              </p>
+            </>
+          )}
         </Section>
 
         <Section title="Datos">
